@@ -16,7 +16,10 @@ Education
 
 Work experience
 ======
-* Summer 2024 - Winter 2024: Research Intern
+* Summer 2026 - Fall 2026: Research Scientist Intern
+  * Reality Labs Research, Meta, Redmond, WA, USA
+
+* Summer 2024 - Fall 2024: Research Intern
   * Sony AI, Sony, Tokyo, Japan
   * Duties include: differentiable audio processing and audio mixing
   * Supervisor: Manager Wei-Hsiang Liao
@@ -84,8 +87,12 @@ Demonstration
  
 Reviewed
 ======
-* 2026
+* 2027
   * ICASSP
+* 2026
+  * DMRN+21 Workshop
+  * ICASSP
+  * ISMIR
 * 2025
   * DMRN+20 Workshop
   * AI for Music Workshop @NeurIPS
