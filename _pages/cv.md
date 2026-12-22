@@ -18,6 +18,8 @@ Work experience
 ======
 * Summer 2026 - Fall 2026: Research Scientist Intern
   * Reality Labs Research, Meta, Redmond, WA, USA
+  * Duties include: research distributed wireless audio beamforming techniques on wearable devices
+  * Supervisor: Applied Scientist Saeed Bagheri
 
 * Summer 2024 - Fall 2024: Research Intern
   * Sony AI, Sony, Tokyo, Japan
@@ -61,6 +63,7 @@ Skills
 * DSP
 * Spatial Audio
   * Head Related Transfer Functions
+  * Beamforming
 * Qiskit (Quantum Programming)
 * Music Production
   * Song Writing
