@@ -1,0 +1,49 @@
+# Refreshes _data/releases.json (the /software/ page) from PyPI and GitHub
+name: Update package releases
+
+on:
+  schedule:
+    - cron: "23 6 * * 1" # Mondays, 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write # to push the updated data file
+  actions: write # to start the deployment workflow
+
+concurrency:
+  group: "releases"
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'iamycy/iamycy.github.io'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: deploy
+      - name: Fetch releases
+        run: python3 scripts/update_releases.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Commit and deploy if changed
+        run: |
+          git add _data/releases.json
+          if git diff --cached --quiet; then
+            echo "No new releases."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update package releases"
+          git push origin deploy
+          # A push made with GITHUB_TOKEN does not trigger the deployment itself
+          # Retry, because the next run sees no change and would not deploy this one
+          for attempt in 1 2 3; do
+            gh workflow run jekyll.yml --ref deploy && exit 0
+            sleep 30
+          done
+          exit 1
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -11,17 +11,20 @@ main:
   - title: "Publications"
     url: /publications/ 
 
-  - title: "Demos"
-    url: /demos/
-
   - title: "Talks"
-    url: /talks/
-    
-  - title: "Music"
-    url: /music/
+    url: /talks/    
         
   - title: "Blog Posts"
     url: /year-archive/
     
+  - title: "Demos"
+    url: /demos/
+
+  - title: "Software Updates"
+    url: /software/
+    
+  - title: "Music"
+    url: /music/
+
   - title: "CV"
     url: /cv/

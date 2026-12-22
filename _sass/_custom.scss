@@ -16,3 +16,42 @@ iframe[src*="youtube-nocookie.com/embed"] {
   aspect-ratio: 16 / 9;
   border: 0;
 }
+
+/* Release notes on the Software Updates page: keep their headings smaller than the
+   release title, but not smaller than the body text. */
+.release-notes h3 {
+  font-size: 1.1em;
+}
+
+.release-notes h4,
+.release-notes h5,
+.release-notes h6 {
+  font-size: 1em;
+}
+
+/* Pages of releases, switched by the #page-N links without JavaScript.
+   Browsers without :has() show every release. */
+.releases__page {
+  scroll-margin-top: 5em;
+}
+
+.releases__pager {
+  text-align: center;
+}
+
+.releases__pager a,
+.releases__pager strong {
+  display: inline-block;
+  padding: 0 0.4em;
+}
+
+@supports selector(:has(a)) {
+  .releases__page {
+    display: none;
+  }
+
+  .releases__page:target,
+  .releases:not(:has(:target)) .releases__page:first-child {
+    display: block;
+  }
+}

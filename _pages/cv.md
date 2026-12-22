@@ -9,6 +9,14 @@ redirect_from:
 
 {% include base_path %}
 
+<details>
+<summary>View CV as PDF</summary>
+<object data="https://yoyolicoris.github.io/cv/cv.pdf" type="application/pdf" title="CV preview" style="width: 100%; height: 80vh;">
+<p>Your browser cannot show the preview.</p>
+</object>
+<p><a href="https://yoyolicoris.github.io/cv/cv.pdf" class="btn btn--primary">Download PDF</a></p>
+</details>
+
 Education
 ======
 * Ph.D in Electronic Engineering and Computer Science, Queen Mary University of London, UK, 2022 ~ 2027 (expected)
