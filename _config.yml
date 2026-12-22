@@ -8,7 +8,7 @@
 
 # Basic Site Settings
 locale: "en-gb"
-site_theme: "default" # Currently available options are "default", "air"
+site_theme: "mint" # Options: "default", "air", "contrast", "dirt", "mint", "sunrise"
 title: "YCY / Kazaneya"
 title_separator: "-"
 name: &name "Chin-Yun Yu"
@@ -45,7 +45,7 @@ author:
   pubmed:
   researchgate: "https://www.researchgate.net/profile/Chin_Yun_Yu"
   scopus: # URL
-  zotero: # URL
+  zotero: "https://www.zotero.org/joey401"
 
   # Repositories and software development
   bitbucket: # Username - Update with your username on the site
