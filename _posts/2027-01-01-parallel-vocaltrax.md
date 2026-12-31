@@ -16,10 +16,10 @@ My [last blogpost](/posts/2025/06/28/unroll-ssm/) later grew into a package call
 I also got distracted from voice synthesis research for a while and only recently started to catch up with it.
 Meanwhile, there have been more and more exciting developments in differentiable vocal tract models, mostly on the physical side of things, like Kelly-Lochbaum models and differential equations describing how sound waves travel in the vocal tract.
 
-One of the main lines of work is based on [VocalTrax](https://vocaltrax.media.mit.edu/) from MIT, a JAX implementation of the well-known [Pink Trombone](https://dood.al/pinktrombone), which uses the Kelly-Lochbaum cylindrical vocal tract model.
+One of the main lines of work is based on VocalTrax[^1] from MIT, a JAX implementation of the well-known Pink Trombone[^2], which uses the Kelly-Lochbaum cylindrical vocal tract model.
 The wave propagation is sequential in nature, so the original implementation wasn't fast on the GPU, and GPU speed is crucial in machine learning workflows.
-[Convolutional VocalTrax](https://arxiv.org/abs/2611.17181) parallelised it in the frequency domain, so the number of sequential steps was reduced to the number of sections in the vocal tract model.
-[Chen et al.](https://people.csail.mit.edu/echen/vocal-tract/) also simulate the vocal tract in the frequency domain, using short-time windows.
+Convolutional VocalTrax[^3] parallelised it in the frequency domain, so the number of sequential steps was reduced to the number of sections in the vocal tract model.
+Chen et al.[^4] do something similar with a transmission line model, which also goes through the sections one by one in the frequency domain.
 The downside of these methods is that they rely on short-time approximations, which can introduce errors when the model varies sample by sample, as I always emphasise in my work.
 In this blogpost, I'll talk about my approach to parallelising VocalTrax over time.
 
@@ -30,7 +30,7 @@ The Kelly-Lochbaum model treats the vocal tract as a series of cylindrical secti
 In each section, one wave travels towards the lips and another towards the glottis.
 At the junction between two sections, part of each wave passes through and the rest is reflected, controlled by the reflection coefficient \\(k \in [-1, 1]\\).
 It's computed from the areas of the two sections, so it changes over time as the vocal tract moves.
-(For a nice overview of this kind of model, see my colleague's work [Four Decades of Digital Waveguides](https://arxiv.org/abs/2604.12878).)
+(For a nice overview of this kind of model, see my colleague's work Four Decades of Digital Waveguides[^5].)
 
 ![Kelly-Lochbaum scattering junction](https://ccrma.stanford.edu/~jos/pasp/img248_2x.png)
 *Kelly-Lochbaum scattering junction, from [Julius O. Smith III](https://ccrma.stanford.edu/~jos/pasp/Kelly_Lochbaum_Scattering_Junctions.html).*
@@ -102,10 +102,11 @@ $$
 + \begin{bmatrix}
     1 \\ 0 \\ 0 \\ 0 \\ \vdots \\ 0 \\ 0 \\ 0 \\ 0
 \end{bmatrix} x[n] \\
-&= \mathbf{h}[n+1] = \mathbf{A}[n] \mathbf{h}[n] + \mathbf{B} x[n].
+&= \mathbf{h}[n+1] = \mathbf{A}[n] \mathbf{h}[n] + \begin{bmatrix} \mathbf{B} \\ \mathbf{0} \end{bmatrix} x[n],
 \end{align}
 $$
 
+where \\(\mathbf{B} = [1, 0, \dots, 0]^\top\\) has \\(M\\) elements.
 The output is the wave arriving at the lips, \\(f_{M-1}^+[n]\\).
 
 As you can see, the last equation is just a time-varying state-space model (SSM), so it can be computed with parallel scan, and the results are exact.
@@ -114,15 +115,15 @@ I talked about the time-invariant case in my [last blogpost](/posts/2025/06/28/u
 ## Splitting it into two
 
 Moreover, this scattering structure has an interesting property: its states can be split into two groups that stay separate if we look at every two steps.
-Let's put the waves arriving at the even junctions into \\(\mathbf{h}_e\\) and the ones arriving at the odd junctions into \\(\mathbf{h}_o\\).
+Let's put the waves arriving at the odd junctions into \\(\mathbf{h}_o\\) and the ones arriving at the even junctions into \\(\mathbf{h}_e\\).
 I'll assume \\(M\\) is even, since Pink Trombone uses \\(M = 44\\), but it works similarly for odd \\(M\\):
 
 $$
-\mathbf{h}_e[n] = \begin{bmatrix}
-    f_0^-[n] \\ f_1^+[n] \\ f_2^-[n] \\ \vdots \\ f_{M-2}^-[n] \\ f_{M-1}^+[n]
-\end{bmatrix}, \quad
 \mathbf{h}_o[n] = \begin{bmatrix}
     f_0^+[n] \\ f_1^-[n] \\ f_2^+[n] \\ \vdots \\ f_{M-2}^+[n] \\ f_{M-1}^-[n]
+\end{bmatrix}, \quad
+\mathbf{h}_e[n] = \begin{bmatrix}
+    f_0^-[n] \\ f_1^+[n] \\ f_2^-[n] \\ \vdots \\ f_{M-2}^-[n] \\ f_{M-1}^+[n]
 \end{bmatrix}.
 $$
 
@@ -131,60 +132,59 @@ After reordering, the new state-space recurrence becomes:
 $$
 \begin{align}
 \begin{bmatrix}
-    \mathbf{h}_e[n+1] \\
-    \mathbf{h}_o[n+1]
+    \mathbf{h}_o[n+1] \\
+    \mathbf{h}_e[n+1]
 \end{bmatrix}
-&= \left[\begin{array}{ccccc|cccc}
-    & & & & & \mathbf{A}_1[n] & & & \\
-    & & \mathbf{0} & & & & \mathbf{A}_3[n] & & \\
-    & & & & & & & \ddots & \\
-    & & & & & & & & \mathbf{A}_{M-1}[n] \\
+&= \left[\begin{array}{cccc|ccccc}
+    & & & & -k_0[n] & & & & \\
+    & & & & & \mathbf{A}_2[n] & & & \\
+    & \mathbf{0} & & & & & \ddots & & \\
+    & & & & & & & \mathbf{A}_{M-2}[n] & \\
+    & & & & & & & & k_M[n] \\
     \hline
-    -k_0[n] & & & & & & & & \\
-    & \mathbf{A}_2[n] & & & & & & & \\
-    & & \ddots & & & & \mathbf{0} & & \\
-    & & & \mathbf{A}_{M-2}[n] & & & & & \\
-    & & & & k_M[n] & & & &
+    \mathbf{A}_1[n] & & & & & & & & \\
+    & \mathbf{A}_3[n] & & & & & \mathbf{0} & & \\
+    & & \ddots & & & & & & \\
+    & & & \mathbf{A}_{M-1}[n] & & & & &
 \end{array}\right]
 \begin{bmatrix}
-    \mathbf{h}_e[n] \\
-    \mathbf{h}_o[n]
+    \mathbf{h}_o[n] \\
+    \mathbf{h}_e[n]
 \end{bmatrix}
 + \begin{bmatrix}
-    \mathbf{0} \\
-    \mathbf{B}_o
+    \mathbf{B} \\
+    \mathbf{0}
 \end{bmatrix} x[n] \\
 &= \begin{bmatrix}
-    \mathbf{0} & \mathbf{A}_o[n] \\
-    \mathbf{A}_e[n] & \mathbf{0}
+    \mathbf{0} & \mathbf{A}_e[n] \\
+    \mathbf{A}_o[n] & \mathbf{0}
 \end{bmatrix}
 \begin{bmatrix}
-    \mathbf{h}_e[n] \\
-    \mathbf{h}_o[n]
+    \mathbf{h}_o[n] \\
+    \mathbf{h}_e[n]
 \end{bmatrix}
 + \begin{bmatrix}
-    \mathbf{0} \\
-    \mathbf{B}_o
+    \mathbf{B} \\
+    \mathbf{0}
 \end{bmatrix} x[n],
 \end{align}
 $$
 
-where \\(\mathbf{B}_o = [1, 0, \dots, 0]^\top\\).
-\\(\mathbf{A}_e[n]\\) has all the even junctions and \\(\mathbf{A}_o[n]\\) has all the odd ones, and the outputs of one half are the inputs to the other half at the next step.
+where \\(\mathbf{A}_e[n]\\) has all the even junctions and \\(\mathbf{A}_o[n]\\) has all the odd ones, and the outputs of one half are the inputs to the other half at the next step.
 If we multiply the transition matrices of two consecutive steps, we get
 
 $$
 \begin{bmatrix}
-    \mathbf{0} & \mathbf{A}_o[n+1] \\
-    \mathbf{A}_e[n+1] & \mathbf{0}
+    \mathbf{0} & \mathbf{A}_e[n+1] \\
+    \mathbf{A}_o[n+1] & \mathbf{0}
 \end{bmatrix}
 \begin{bmatrix}
-    \mathbf{0} & \mathbf{A}_o[n] \\
-    \mathbf{A}_e[n] & \mathbf{0}
+    \mathbf{0} & \mathbf{A}_e[n] \\
+    \mathbf{A}_o[n] & \mathbf{0}
 \end{bmatrix}
 = \begin{bmatrix}
-    \mathbf{A}_o[n+1]\mathbf{A}_e[n] & \mathbf{0} \\
-    \mathbf{0} & \mathbf{A}_e[n+1]\mathbf{A}_o[n]
+    \mathbf{A}_e[n+1]\mathbf{A}_o[n] & \mathbf{0} \\
+    \mathbf{0} & \mathbf{A}_o[n+1]\mathbf{A}_e[n]
 \end{bmatrix},
 $$
 
@@ -195,7 +195,7 @@ For the even samples, let \\(\bar{\mathbf{h}}[\bar{n}] = \mathbf{h}_e[2\bar{n}]\
 
 $$
 \begin{align}
-\bar{\mathbf{h}}[\bar{n}+1] &= \left(\mathbf{A}_o[2\bar{n}+1]\mathbf{A}_e[2\bar{n}]\right) \bar{\mathbf{h}}[\bar{n}] + \left(\mathbf{A}_o[2\bar{n}+1]\mathbf{B}_o\right) \bar{x}[\bar{n}] \\
+\bar{\mathbf{h}}[\bar{n}+1] &= \left(\mathbf{A}_o[2\bar{n}+1]\mathbf{A}_e[2\bar{n}]\right) \bar{\mathbf{h}}[\bar{n}] + \left(\mathbf{A}_o[2\bar{n}+1]\mathbf{B}\right) \bar{x}[\bar{n}] \\
 f_{M-1}^+[2\bar{n}] &= \begin{bmatrix} 0 & \cdots & 0 & 1 \end{bmatrix} \bar{\mathbf{h}}[\bar{n}].
 \end{align}
 $$
@@ -204,7 +204,7 @@ For the odd samples, let \\(\hat{\mathbf{h}}[\hat{n}] = \mathbf{h}_o[2\hat{n}]\\
 
 $$
 \begin{align}
-\hat{\mathbf{h}}[\hat{n}+1] &= \left(\mathbf{A}_e[2\hat{n}+1]\mathbf{A}_o[2\hat{n}]\right) \hat{\mathbf{h}}[\hat{n}] + \mathbf{B}_o \hat{x}[\hat{n}] \\
+\hat{\mathbf{h}}[\hat{n}+1] &= \left(\mathbf{A}_e[2\hat{n}+1]\mathbf{A}_o[2\hat{n}]\right) \hat{\mathbf{h}}[\hat{n}] + \mathbf{B} \hat{x}[\hat{n}] \\
 f_{M-1}^+[2\hat{n}+1] &= \left(\begin{bmatrix} 0 & \cdots & 0 & 1 \end{bmatrix} \mathbf{A}_o[2\hat{n}]\right) \hat{\mathbf{h}}[\hat{n}].
 \end{align}
 $$
@@ -231,15 +231,35 @@ Here are the time and peak GPU memory for the forward and backward pass of the v
 | JAX            | `scan`             | CPU    | 0.230 s | –       |
 
 `scan` is the original implementation, and `associative_scan` is the built-in parallel scan of each framework.
-The parallel versions use a lot more memory (less than 1GB on the CPU), but the speed-up on the GPU is significant.
+The parallel versions use a lot more memory, but the speed-up on the GPU is significant.
 
-## References
 
-1. Chin-Yun Yu and György Fazekas, [Accelerating Automatic Differentiation of Direct Form Digital Filters](https://openreview.net/forum?id=ZhwIyvtBNB), DiffSys Workshop at EurIPS, 2025. (PhilTorch)
-2. Luke Mo, Manuel Cherep, Nikhil Singh, Quinn Langford, and Pattie Maes, [Articulatory Synthesis of Speech and Diverse Vocal Sounds via Optimization](https://vocaltrax.media.mit.edu/), Audio Imagination: NeurIPS 2024 Workshop, 2024. (VocalTrax)
-3. Neil Thapen, [Pink Trombone](https://dood.al/pinktrombone), 2017.
-4. Yongyi Zang, Debasish Ray Mohapatra, Randal Leistikow, and Perry R. Cook, [Convolutional VocalTrax: Replacing Backpropagation Through Time with Convolution in Differentiable Articulatory Synthesis](https://arxiv.org/abs/2611.17181), arXiv:2611.17181, 2026.
-5. Smule Labs, [Inside Voice: analysis by synthesis with a differentiable vocal tract](https://labs.smule.com/blog/inside-voice/#convolutional-vocaltrax), blogpost, 2026.
-6. Eric M. Chen, Jin Woo Lee, and Vincent Sitzmann, [Reconstructing the Vocal Tract with Differentiable Acoustic Simulation](https://people.csail.mit.edu/echen/vocal-tract/), NeurIPS, 2026.
-7. Pablo Tablas de Paula, Julius O. Smith III, Vesa Välimäki, and Joshua D. Reiss, [Four Decades of Digital Waveguides](https://arxiv.org/abs/2604.12878), arXiv:2604.12878, 2026.
-8. Julius O. Smith III, [Physical Audio Signal Processing](https://ccrma.stanford.edu/~jos/pasp/), W3K Publishing, 2010.
+## Thoughts
+
+Is being exact worth the extra memory?
+In my Interspeech paper[^6], I showed that exact LPC filters give much smoother formants than frame-wise approximations.
+I see something similar in Figure 1 of the Convolutional VocalTrax paper, where the formants are smoother with the original VocalTrax.
+How much it affects the perceived audio quality is still an open question.
+
+Also, the splitting trick isn't limited to a single tube.
+It works as long as every round trip takes an even number of steps, so adding a nasal branch is fine, and so is a rectangular 2D mesh.
+The problem is that the matrices get big very quickly when there are more sections, so the temporal parallelism might only be applicable to a small set of waveguides.
+
+Nevertheless, the results demonstrate the potential and motivate me to use it in my next vocoder design.
+Hope you enjoyed the read, and happy new year!
+
+## Notes
+
+The figures are from [Julius O. Smith III](https://ccrma.stanford.edu/~jos/pasp/Kelly_Lochbaum_Scattering_Junctions.html) and the notations are adapted from his book[^7].
+
+
+***
+**References:**
+
+[^1]: [Articulatory Synthesis of Speech and Diverse Vocal Sounds via Optimization](https://vocaltrax.media.mit.edu/)
+[^2]: [Pink Trombone](https://dood.al/pinktrombone)
+[^3]: [Convolutional VocalTrax: Replacing Backpropagation Through Time with Convolution in Differentiable Articulatory Synthesis](https://arxiv.org/abs/2611.17181)
+[^4]: [Reconstructing the Vocal Tract with Differentiable Acoustic Simulation](https://people.csail.mit.edu/echen/vocal-tract/)
+[^5]: [Four Decades of Digital Waveguides](https://doi.org/10.17743/jaes.2026.0283)
+[^6]: [Differentiable Time-Varying Linear Prediction in the Context of End-to-End Analysis-by-Synthesis](/publications/2024-9-1-golf2)
+[^7]: [Physical Audio Signal Processing](https://ccrma.stanford.edu/~jos/pasp/)
