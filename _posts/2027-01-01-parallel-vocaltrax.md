@@ -32,7 +32,7 @@ The Kelly-Lochbaum model treats the vocal tract as a series of cylindrical secti
 In each section, one wave travels towards the lips and another towards the glottis.
 At the junction between two sections, part of each wave passes through and the rest is reflected, controlled by the reflection coefficient \\(k \in [-1, 1]\\).
 It's computed from the areas of the two sections, so it changes over time as the vocal tract moves.
-(For a nice overview of this kind of model, see my colleague's work Four Decades of Digital Waveguides[^5].)
+(For a nice overview of this kind of model, see my colleague's work _Four Decades of Digital Waveguides_[^5].)
 
 ![Kelly-Lochbaum scattering junction](https://ccrma.stanford.edu/~jos/pasp/img248_2x.png)
 *Kelly-Lochbaum scattering junction, from [Julius O. Smith III](https://ccrma.stanford.edu/~jos/pasp/Kelly_Lochbaum_Scattering_Junctions.html).*
@@ -111,8 +111,7 @@ $$
 where \\(\mathbf{B} = [1, 0, \dots, 0]^\top\\) has \\(M\\) elements.
 The output is the wave arriving at the lips, \\(f_{M-1}^+[n]\\).
 
-As you can see, the last equation is just a time-varying state-space model (SSM), so it can be computed with [parallel scan](https://en.wikipedia.org/wiki/Prefix_sum).
-Matrix multiplication is associative, so we can combine neighbouring steps in parallel instead of going through them one by one, and the results are exact.
+As you can see, the last equation is just a time-varying state-space model (SSM), so it can be computed with [parallel scan](https://en.wikipedia.org/wiki/Prefix_sum), and the results are exact.
 I talked about the time-invariant case in my [last blogpost](/posts/2025/06/28/unroll-ssm/), and [PhilTorch](https://github.com/yoyolicoris/philtorch) supports the time-varying one.
 
 ## Splitting it into two
@@ -250,7 +249,7 @@ Also, the splitting trick isn't limited to a single tube.
 It works as long as every round trip takes an even number of steps, so adding a nasal branch is fine, and so is a rectangular 2D mesh.
 The problem is that the matrices get big very quickly when there are more sections, so the temporal parallelism might only be practical for small waveguides.
 
-Still, the results look promising, and I want to use this in my next vocoder.
+Still, the results look promising, and I will try this in my next vocoder.
 Hope you enjoyed the read, and happy new year!
 
 ## Notes
