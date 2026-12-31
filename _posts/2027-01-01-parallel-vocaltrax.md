@@ -1,5 +1,5 @@
 ---
-title: 'Temporal Parallelisation for Differentiable Vocal Tract Models'
+title: 'Parallelising VocalTrax over Time'
 date: 2027-01-01
 permalink: /posts/2027/01/01/parallel-vocaltrax/
 description: 'How to run a Kelly-Lochbaum vocal tract model in parallel over time, without approximation, by splitting it into two small state-space models.'
