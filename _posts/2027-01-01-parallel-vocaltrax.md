@@ -2,26 +2,28 @@
 title: 'Temporal Parallelisation for Differentiable Vocal Tract Models'
 date: 2027-01-01
 permalink: /posts/2027/01/01/parallel-vocaltrax/
+description: 'How to run a Kelly-Lochbaum vocal tract model in parallel over time, without approximation, by splitting it into two small state-space models.'
 tags:
   - waveguide
   - scientific computing
   - pytorch
   - state-space model
+  - differentiable IIR
 ---
 
 Long time no update.
-2026 was a busy and challenging year for me, with no publications.
+2026 was a busy and challenging year for me.
 My [last blogpost](/posts/2025/06/28/unroll-ssm/) later grew into a package called [PhilTorch](https://github.com/yoyolicoris/philtorch), which has been my main open source project since then.
-(I gave a talk about it at ADC 2025: [YouTube](https://youtu.be/Br5QhU_08Po).)
+(I gave a talk about it at ADC 2025, you can watch it [here](https://youtu.be/Br5QhU_08Po).)
 I also got distracted from voice synthesis research for a while and only recently started to catch up with it.
-Meanwhile, there have been more and more exciting developments in differentiable vocal tract models, mostly on the physical side of things, like Kelly-Lochbaum models and differential equations describing how sound waves travel in the vocal tract.
+Meanwhile, there have been more and more exciting developments in differentiable vocal tract models, mostly in physics-based methods, like Kelly-Lochbaum models and differential equations describing how sound waves travel in the vocal tract.
 
 One of the main lines of work is based on VocalTrax[^1] from MIT, a JAX implementation of the well-known Pink Trombone[^2], which uses the Kelly-Lochbaum cylindrical vocal tract model.
 The wave propagation is sequential in nature, so the original implementation wasn't fast on the GPU, and GPU speed is crucial in machine learning workflows.
 Convolutional VocalTrax[^3] parallelised it in the frequency domain, so the number of sequential steps was reduced to the number of sections in the vocal tract model.
 Chen et al.[^4] do something similar with a transmission line model, which also goes through the sections one by one in the frequency domain.
 The downside of these methods is that they rely on short-time approximations, which can introduce errors when the model varies sample by sample, as I always emphasise in my work.
-In this blogpost, I'll talk about my approach to parallelising VocalTrax over time.
+In this blogpost, I'll talk about how to parallelise VocalTrax over time.
 
 
 ## Kelly-Lochbaum scattering junction
@@ -109,7 +111,8 @@ $$
 where \\(\mathbf{B} = [1, 0, \dots, 0]^\top\\) has \\(M\\) elements.
 The output is the wave arriving at the lips, \\(f_{M-1}^+[n]\\).
 
-As you can see, the last equation is just a time-varying state-space model (SSM), so it can be computed with parallel scan, and the results are exact.
+As you can see, the last equation is just a time-varying state-space model (SSM), so it can be computed with [parallel scan](https://en.wikipedia.org/wiki/Prefix_sum).
+Matrix multiplication is associative, so we can combine neighbouring steps in parallel instead of going through them one by one, and the results are exact.
 I talked about the time-invariant case in my [last blogpost](/posts/2025/06/28/unroll-ssm/), and [PhilTorch](https://github.com/yoyolicoris/philtorch) supports the time-varying one.
 
 ## Splitting it into two
@@ -220,37 +223,39 @@ Thus, the waves from the even and odd input samples never arrive at the same jun
 ## VocalTrax in PyTorch
 
 Based on the above idea, I re-implemented VocalTrax in PyTorch using PhilTorch (with the help of Claude), and the code is available at [vocaltrax-torch](https://github.com/yoyolicoris/vocaltrax-torch).
-Here are the time and peak GPU memory for the forward and backward pass of the vocal tract on a 4.5-second audio, using an RTX 5060 Ti and an i7-7700K:
+(VocalTrax runs two steps per audio sample, which is equivalent to upsampling the audio by two.)
+Here are the time and peak GPU memory for the forward and backward passes of the vocal tract on 4.5 seconds of audio, using an RTX 5060 Ti and an i7-7700K:
 
 | Implementation | Backend            | Device | Time    | Memory  |
 | -------------- | ------------------ | ------ | ------- | ------- |
-| PyTorch        | `philtorch`        | GPU    | 0.186 s | 10.5 GB |
-| JAX            | `associative_scan` | GPU    | 0.216 s | 11.8 GB |
-| PyTorch        | `associative_scan` | GPU    | 0.284 s | 13.4 GB |
-| JAX            | `scan`             | GPU    | 3.07 s  | 0.3 GB  |
-| JAX            | `scan`             | CPU    | 0.230 s | –       |
+| PyTorch        | `philtorch`        | GPU    | **0.186** s | 10.5 GB    |
+| JAX            | `associative_scan` | GPU    | 0.216 s     | 11.8 GB    |
+| PyTorch        | `associative_scan` | GPU    | 0.284 s     | 13.4 GB    |
+| JAX            | `scan`             | GPU    | 3.07 s      | **0.3** GB |
+| JAX            | `scan`             | CPU    | 0.230 s     | –          |
 
 `scan` is the original implementation, and `associative_scan` is the built-in parallel scan of each framework.
+All the parallel versions use the splitting trick above.
 The parallel versions use a lot more memory, but the speed-up on the GPU is significant.
 
 
-## Thoughts
+## Final thoughts
 
-Is being exact worth the extra memory?
-In my Interspeech paper[^6], I showed that exact LPC filters give much smoother formants than frame-wise approximations.
+Compared to the short-time methods, is being exact worth the extra memory?
+In my Interspeech paper[^6], I showed that training with exact LPC filters gives much smoother formants than with frame-wise approximations.
 I see something similar in Figure 1 of the Convolutional VocalTrax paper, where the formants are smoother with the original VocalTrax.
 How much it affects the perceived audio quality is still an open question.
 
 Also, the splitting trick isn't limited to a single tube.
 It works as long as every round trip takes an even number of steps, so adding a nasal branch is fine, and so is a rectangular 2D mesh.
-The problem is that the matrices get big very quickly when there are more sections, so the temporal parallelism might only be applicable to a small set of waveguides.
+The problem is that the matrices get big very quickly when there are more sections, so the temporal parallelism might only be practical for small waveguides.
 
-Nevertheless, the results demonstrate the potential and motivate me to use it in my next vocoder design.
+Still, the results look promising, and I want to use this in my next vocoder.
 Hope you enjoyed the read, and happy new year!
 
 ## Notes
 
-The figures are from [Julius O. Smith III](https://ccrma.stanford.edu/~jos/pasp/Kelly_Lochbaum_Scattering_Junctions.html) and the notations are adapted from his book[^7].
+The figures are from [Julius O. Smith III](https://ccrma.stanford.edu/~jos/) and the notations are adapted from his book[^7].
 
 
 ***
