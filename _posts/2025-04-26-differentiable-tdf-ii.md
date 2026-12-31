@@ -22,17 +22,17 @@ In DF-I/II, the gradients of FIR and all-pole filters can be treated independent
 
 <div style="display: flex; justify-content: space-between;">
   <div style="width: 55%;">
-    <img src="https://ccrma.stanford.edu/~jos/filters/img1127_2x.png" alt="TDF-II" style="width: 100%; height: auto;"/>
+    <img src="https://ccrma.stanford.edu/~jos/filters/img76_2x.png" alt="DF-I" style="width: 100%; height: auto;"/>
   </div>
   <div style="width: 45%;">
-    <img src="https://ccrma.stanford.edu/~jos/filters/img1144_2x.png" alt="DF-I" style="width: 100%; height: auto;"/>
+    <img src="https://ccrma.stanford.edu/~jos/filters/img77_2x.png" alt="DF-II" style="width: 100%; height: auto;"/>
   </div>
 </div>
 
 However, in TDF-II, the two parts are combined and the registers are shared, so my previous approach does not work.
 I left this as a TODO for the future[^2].
 
-<img src="https://ccrma.stanford.edu/~jos/filters/img1147_2x.png" alt="DF-I" style="width: 50%; height: auto;"/>
+<img src="https://ccrma.stanford.edu/~jos/filters/img79_2x.png" alt="TDF-II" style="width: 50%; height: auto;"/>
 
 Many things have changed since then.
 I started my PhD in 2022 and have more time to think thoroughly about the problem.
