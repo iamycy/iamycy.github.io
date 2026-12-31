@@ -240,7 +240,7 @@ The parallel versions use a lot more memory, but the speed-up on the GPU is sign
 
 ## Final thoughts
 
-Compared to the short-time methods, is being exact worth the extra memory?
+Compared to the short-time approximation methods, is being exact and fast at the same time worth the extra memory?
 In my Interspeech paper[^6], I showed that training with exact LPC filters gives much smoother formants than with frame-wise approximations.
 I see something similar in Figure 1 of the Convolutional VocalTrax paper, where the formants are smoother with the original VocalTrax.
 How much it affects the perceived audio quality is still an open question.
