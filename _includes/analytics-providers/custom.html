@@ -2,16 +2,17 @@
 <!-- start custom analytics snippet -->
 <!-- Google tag (gtag.js) -->
 <script>
-  if (location.hostname === "iamycy.github.io") {
+  (function () {
+    if (location.hostname !== "iamycy.github.io") return;
     var s = document.createElement("script");
     s.async = true;
     s.src = "https://www.googletagmanager.com/gtag/js?id=G-RB1FK8CZG9";
     document.head.appendChild(s);
     window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
+    window.gtag = function () { dataLayer.push(arguments); };
     gtag('js', new Date());
     gtag('config', 'G-RB1FK8CZG9');
-  }
+  })();
 </script>
 <!-- end custom analytics snippet -->
 {% endif %}
