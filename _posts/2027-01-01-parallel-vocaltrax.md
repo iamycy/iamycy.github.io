@@ -23,7 +23,7 @@ The wave propagation is sequential in nature, so the original implementation was
 Convolutional VocalTrax[^3] parallelised it in the frequency domain, so the number of sequential steps was reduced to the number of sections in the vocal tract model.
 Chen et al.[^4] do something similar with a transmission line model, which also goes through the sections one by one in the frequency domain.
 The downside of these methods is that they rely on short-time approximations, which can introduce errors when the model varies sample by sample, as I always emphasise in my work.
-In this blogpost, I'll talk about how to parallelise VocalTrax over time.
+In this blogpost, I'll talk about how to parallelise VocalTrax while still sticking in its time domain form.
 
 
 ## Kelly-Lochbaum scattering junction
