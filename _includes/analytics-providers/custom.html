@@ -1,11 +1,17 @@
+{% if jekyll.environment == "production" %}
 <!-- start custom analytics snippet -->
 <!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-RB1FK8CZG9"></script>
 <script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-RB1FK8CZG9');
+  if (location.hostname === "iamycy.github.io") {
+    var s = document.createElement("script");
+    s.async = true;
+    s.src = "https://www.googletagmanager.com/gtag/js?id=G-RB1FK8CZG9";
+    document.head.appendChild(s);
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-RB1FK8CZG9');
+  }
 </script>
 <!-- end custom analytics snippet -->
+{% endif %}
