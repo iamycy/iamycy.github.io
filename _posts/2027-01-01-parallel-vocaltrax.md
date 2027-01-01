@@ -84,9 +84,9 @@ It looks like this:
 
 $$
 \begin{align}
-\begin{bmatrix}
+\mathbf{h}[n+1] &= \begin{bmatrix}
     f_0^+[n+1] \\ f_0^-[n+1] \\ f_1^+[n+1] \\ f_1^-[n+1] \\ \vdots \\ f_{M-2}^+[n+1] \\ f_{M-2}^-[n+1] \\ f_{M-1}^+[n+1] \\ f_{M-1}^-[n+1]
-\end{bmatrix}
+\end{bmatrix} \\
 &= \begin{bmatrix}
     0 & -k_0[n] & 0 & 0 & \cdots & 0 & 0 & 0 & 0 \\
     k_1[n] & 0 & 0 & 1-k_1[n] & \cdots & 0 & 0 & 0 & 0 \\
@@ -104,7 +104,7 @@ $$
 + \begin{bmatrix}
     1 \\ 0 \\ 0 \\ 0 \\ \vdots \\ 0 \\ 0 \\ 0 \\ 0
 \end{bmatrix} x[n] \\
-&= \mathbf{h}[n+1] = \mathbf{A}[n] \mathbf{h}[n] + \begin{bmatrix} \mathbf{B} \\ \mathbf{0} \end{bmatrix} x[n],
+&= \mathbf{A}[n] \mathbf{h}[n] + \begin{bmatrix} \mathbf{B} \\ \mathbf{0} \end{bmatrix} x[n],
 \end{align}
 $$
 
@@ -198,7 +198,7 @@ For the even samples, let \\(\bar{\mathbf{h}}[\bar{n}] = \mathbf{h}_e[2\bar{n}]\
 $$
 \begin{align}
 \bar{\mathbf{h}}[\bar{n}+1] &= \left(\mathbf{A}_o[2\bar{n}+1]\mathbf{A}_e[2\bar{n}]\right) \bar{\mathbf{h}}[\bar{n}] + \left(\mathbf{A}_o[2\bar{n}+1]\mathbf{B}\right) \bar{x}[\bar{n}] \\
-f_{M-1}^+[2\bar{n}] &= \begin{bmatrix} 0 & \cdots & 0 & 1 \end{bmatrix} \bar{\mathbf{h}}[\bar{n}].
+f_{M-1}^+[2\bar{n}] &= \bar{h}_{M-1}[\bar{n}].
 \end{align}
 $$
 
@@ -207,7 +207,7 @@ For the odd samples, let \\(\hat{\mathbf{h}}[\hat{n}] = \mathbf{h}_o[2\hat{n}]\\
 $$
 \begin{align}
 \hat{\mathbf{h}}[\hat{n}+1] &= \left(\mathbf{A}_e[2\hat{n}+1]\mathbf{A}_o[2\hat{n}]\right) \hat{\mathbf{h}}[\hat{n}] + \mathbf{B} \hat{x}[\hat{n}] \\
-f_{M-1}^+[2\hat{n}+1] &= \left(\begin{bmatrix} 0 & \cdots & 0 & 1 \end{bmatrix} \mathbf{A}_o[2\hat{n}]\right) \hat{\mathbf{h}}[\hat{n}].
+f_{M-1}^+[2\hat{n}+1] &= \left(\mathbf{A}_o[2\hat{n}] \hat{\mathbf{h}}[\hat{n}]\right)_{M-1}.
 \end{align}
 $$
 
